@@ -84,45 +84,35 @@
     return `https://i.ytimg.com/vi/${id}/${quality}.jpg`;
   }
 
-  function setThumb(img, id) {
+  function applyThumb(img, id, priority) {
     if (!img || !id) return;
-    if (img.dataset.vid === id && img.dataset.ready === "1") return;
+    const mq = thumbUrl(id, "mqdefault");
+    const sd = thumbUrl(id, "sddefault");
     img.dataset.vid = id;
-    img.dataset.ready = "0";
-    img.alt = "Miniature YouTube";
-
-    const apply = (quality, isFallback) => {
-      const probe = new Image();
-      probe.onload = () => {
-        if (probe.naturalWidth <= 120 && !isFallback) {
-          apply("hqdefault", true);
-          return;
-        }
-        img.src = probe.src;
-        img.dataset.ready = "1";
-        if (isFallback) img.dataset.fallback = "1";
-        else delete img.dataset.fallback;
-      };
-      probe.onerror = () => {
-        if (!isFallback) apply("hqdefault", true);
-      };
-      probe.src = thumbUrl(id, quality);
-    };
-
-    apply("maxresdefault", false);
+    img.src = sd;
+    img.srcset = `${mq} 320w, ${sd} 640w`;
+    img.sizes = "(max-width: 480px) 100vw, 640px";
+    img.width = 640;
+    img.height = 360;
+    img.decoding = "async";
+    img.draggable = false;
+    if (priority) {
+      img.fetchPriority = "high";
+      img.removeAttribute("loading");
+    } else {
+      img.fetchPriority = "low";
+      img.loading = "lazy";
+    }
   }
 
-  function initCarousel(videos) {
-    const root = document.querySelector("[data-yt-carousel]");
-    if (!root || !videos?.length) return;
-
-    const list = videos.slice(0, 3);
+  function initCarousel(root) {
     const track = root.querySelector("[data-yt-track]");
     const titleEl = root.querySelector("[data-yt-title]");
     const dateEl = root.querySelector("[data-yt-date]");
     const dots = [...root.querySelectorAll("[data-dot]")];
     if (!track) return;
 
+    let list = FALLBACK_VIDEOS.slice(0, 3);
     let index = 0;
     let timer = null;
     let resumeTimer = null;
@@ -132,36 +122,50 @@
     let moved = false;
     let width = 0;
 
-    track.innerHTML = "";
-    list.forEach((video, i) => {
-      const a = document.createElement("a");
-      a.className = "yt-slide";
-      a.href = `https://www.youtube.com/watch?v=${video.id}`;
-      a.target = "_blank";
-      a.rel = "noopener";
-      a.setAttribute("aria-label", video.title);
-      a.dataset.index = String(i);
+    function slides() {
+      return [...track.querySelectorAll(".yt-slide")];
+    }
 
-      const img = document.createElement("img");
-      img.width = 1280;
-      img.height = 720;
-      img.decoding = "async";
-      img.draggable = false;
-      setThumb(img, video.id);
-
-      const play = document.createElement("span");
-      play.className = "play";
-      play.setAttribute("aria-hidden", "true");
-
-      a.append(img, play);
-      a.addEventListener("click", (e) => {
-        if (moved) {
-          e.preventDefault();
-          moved = false;
+    function syncSlides(videos) {
+      const next = videos.slice(0, 3);
+      if (!next.length) return;
+      list = next;
+      const nodes = slides();
+      list.forEach((video, i) => {
+        let slide = nodes[i];
+        if (!slide) {
+          slide = document.createElement("a");
+          slide.className = "yt-slide";
+          slide.target = "_blank";
+          slide.rel = "noopener";
+          const img = document.createElement("img");
+          const play = document.createElement("span");
+          play.className = "play";
+          play.setAttribute("aria-hidden", "true");
+          slide.append(img, play);
+          track.appendChild(slide);
+        }
+        slide.href = `https://www.youtube.com/watch?v=${video.id}`;
+        slide.setAttribute("aria-label", video.title);
+        slide.dataset.index = String(i);
+        const img = slide.querySelector("img");
+        if (img) {
+          img.alt = video.title;
+          if (img.dataset.vid !== video.id) applyThumb(img, video.id, i === 0);
+          else if (i === 0) {
+            img.fetchPriority = "high";
+            img.removeAttribute("loading");
+          } else {
+            img.fetchPriority = "low";
+            img.loading = "lazy";
+          }
         }
       });
-      track.appendChild(a);
-    });
+      while (slides().length > list.length) {
+        track.removeChild(track.lastElementChild);
+      }
+      updateMeta();
+    }
 
     function measure() {
       width = root.querySelector(".yt-viewport")?.clientWidth || root.clientWidth;
@@ -169,10 +173,11 @@
 
     function updateMeta() {
       const cur = list[index];
+      if (!cur) return;
       if (titleEl) titleEl.textContent = cur.title;
       if (dateEl) dateEl.textContent = formatDate(cur.date);
       dots.forEach((d, i) => d.classList.toggle("on", i === index));
-      track.querySelectorAll(".yt-slide").forEach((slide, i) => {
+      slides().forEach((slide, i) => {
         slide.classList.toggle("is-active", i === index);
       });
     }
@@ -186,6 +191,7 @@
     }
 
     function go(to, animate = true) {
+      if (!list.length) return;
       index = ((to % list.length) + list.length) % list.length;
       dragX = 0;
       render(animate);
@@ -216,6 +222,13 @@
       stopAuto();
       resumeTimer = window.setTimeout(startAuto, 4000);
     }
+
+    track.addEventListener("click", (e) => {
+      if (!moved) return;
+      const link = e.target.closest("a.yt-slide");
+      if (link) e.preventDefault();
+      moved = false;
+    });
 
     root.addEventListener("mouseenter", stopAuto);
     root.addEventListener("mouseleave", () => {
@@ -285,6 +298,19 @@
 
     render(false);
     startAuto();
+
+    return {
+      update(videos) {
+        const same =
+          videos?.length === list.length &&
+          videos.every((v, i) => v.id === list[i].id && v.title === list[i].title && v.date === list[i].date);
+        if (same) return;
+        const keepIndex = index;
+        syncSlides(videos);
+        index = Math.min(keepIndex, list.length - 1);
+        render(false);
+      },
+    };
   }
 
   function loadVideos() {
@@ -303,8 +329,10 @@
     return videosPromise;
   }
 
-  if (document.querySelector("[data-yt-carousel]")) {
-    loadVideos().then(initCarousel);
+  const carouselRoot = document.querySelector("[data-yt-carousel]");
+  if (carouselRoot) {
+    const carousel = initCarousel(carouselRoot);
+    loadVideos().then((videos) => carousel?.update(videos));
   }
 
   /* ——— Studio horizontal scroll ——— */
