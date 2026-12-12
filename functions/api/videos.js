@@ -2,57 +2,104 @@ const FEED_URL =
   "https://www.youtube.com/feeds/videos.xml?channel_id=UCBFYWtMSBfT-cM3YlN6a-YQ";
 const CACHE_TTL = 3600;
 
+const FALLBACK_VIDEOS = [
+  {
+    id: "6zHPEePn55U",
+    title: "UNE JOURNÉE AVEC MOI (marché de fruits, mall, night market...)",
+    date: "2026-12-06T14:04:26+00:00",
+  },
+  {
+    id: "riG8k7dckp0",
+    title: "ON A TESTÉ UN COIFFEUR EN THAÏLANDE (grosse erreur ?)",
+    date: "2026-11-21T12:59:12+00:00",
+  },
+  {
+    id: "BkCpHlPqrtE",
+    title: "J’AI 1 AN DE PLUS… ET JE LE FÊTE À L’AUTRE BOUT DU MONDE 🌏",
+    date: "2026-11-16T00:11:17+00:00",
+  },
+];
+
+const UA =
+  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
+
+function decodeXml(text) {
+  return String(text || "")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&apos;/g, "'");
+}
+
 function parseFeed(xml) {
-  const entries = [...xml.matchAll(/<entry>([\s\S]*?)<\/entry>/g)].slice(0, 3);
-  return entries.map((match) => {
+  const entries = [];
+  const re = /<entry>([\s\S]*?)<\/entry>/g;
+  let match;
+  while ((match = re.exec(xml)) && entries.length < 3) {
     const block = match[1];
-    const id = (block.match(/<yt:videoId>([^<]+)<\/yt:videoId>/) || [])[1] || "";
-    const title = (block.match(/<title>([^<]+)<\/title>/) || [])[1] || "";
-    const date = (block.match(/<published>([^<]+)<\/published>/) || [])[1] || "";
-    return { id, title, date };
-  }).filter((v) => v.id);
+    const idMatch = /<yt:videoId>([^<]+)<\/yt:videoId>/.exec(block);
+    const titleMatch = /<title>([^<]+)<\/title>/.exec(block);
+    const dateMatch = /<published>([^<]+)<\/published>/.exec(block);
+    const id = idMatch ? idMatch[1].trim() : "";
+    if (!id) continue;
+    entries.push({
+      id,
+      title: decodeXml(titleMatch ? titleMatch[1] : ""),
+      date: dateMatch ? dateMatch[1].trim() : "",
+    });
+  }
+  return entries;
+}
+
+function jsonResponse(videos, status = 200) {
+  return new Response(JSON.stringify({ videos }), {
+    status,
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": `public, max-age=${CACHE_TTL}`,
+      "Access-Control-Allow-Origin": "*",
+    },
+  });
 }
 
 export async function onRequestGet(context) {
   const cache = caches.default;
-  const cacheKey = new Request(new URL(context.request.url).origin + "/api/videos", {
+  const cacheKey = new Request(new URL("/api/videos", context.request.url).toString(), {
     method: "GET",
   });
 
-  const cached = await cache.match(cacheKey);
-  if (cached) return cached;
+  try {
+    const cached = await cache.match(cacheKey);
+    if (cached) return cached;
+  } catch {
+    /* ignore cache read errors */
+  }
 
   try {
     const res = await fetch(FEED_URL, {
-      headers: { Accept: "application/atom+xml,application/xml,text/xml" },
-      cf: { cacheTtl: CACHE_TTL, cacheEverything: true },
-    });
-
-    if (!res.ok) {
-      return new Response(JSON.stringify({ error: "feed_unavailable" }), {
-        status: 502,
-        headers: { "Content-Type": "application/json" },
-      });
-    }
-
-    const xml = await res.text();
-    const videos = parseFeed(xml);
-
-    const response = new Response(JSON.stringify({ videos }), {
-      status: 200,
       headers: {
-        "Content-Type": "application/json; charset=utf-8",
-        "Cache-Control": `public, max-age=${CACHE_TTL}`,
-        "Access-Control-Allow-Origin": "*",
+        Accept: "application/atom+xml, application/xml, text/xml, */*",
+        "User-Agent": UA,
       },
     });
 
-    context.waitUntil(cache.put(cacheKey, response.clone()));
+    if (!res.ok) return jsonResponse(FALLBACK_VIDEOS);
+
+    const xml = await res.text();
+    const videos = parseFeed(xml);
+    const payload = videos.length ? videos : FALLBACK_VIDEOS;
+    const response = jsonResponse(payload);
+
+    try {
+      context.waitUntil(cache.put(cacheKey, response.clone()));
+    } catch {
+      /* ignore cache write errors */
+    }
+
     return response;
   } catch {
-    return new Response(JSON.stringify({ error: "fetch_failed" }), {
-      status: 500,
-      headers: { "Content-Type": "application/json" },
-    });
+    return jsonResponse(FALLBACK_VIDEOS);
   }
 }
