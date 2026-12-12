@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://thelmoi.com/sitemap.xml
