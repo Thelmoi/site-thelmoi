@@ -168,3 +168,52 @@ if (mainVideo && otherVideos) {
     })
     .catch(function () {});
 }
+
+const REELS = [
+  "Dg78JKEBWja",
+  "Dg5XYf9Bv62",
+  "De1RhTtvcu-",
+  "DezZVb2ODdc",
+  "DeumFPYOeLD",
+  "DeuJysfO54t",
+  "DetVulVuQ9-",
+  "DerfNPUOycl",
+  "Deq4UA4OKdJ",
+  "DepNhKTOznn",
+  "DeoiYIyuKJn",
+  "DemnH5VueY8",
+];
+
+const reels = document.getElementById("reels");
+
+if (reels) {
+  for (let copy = 0; copy < 2; copy++) {
+    const group = document.createElement("div");
+    group.className = "reels-group";
+    if (copy === 1) {
+      group.setAttribute("aria-hidden", "true");
+    }
+    REELS.forEach(function (id) {
+      const link = document.createElement("a");
+      link.className = "reel";
+      link.href = "https://www.instagram.com/reel/" + id + "/";
+      link.target = "_blank";
+      link.rel = "noopener";
+      link.setAttribute("aria-label", "Voir cette vidéo sur Instagram");
+      if (copy === 1) {
+        link.setAttribute("tabindex", "-1");
+      }
+      const img = document.createElement("img");
+      img.src = "/images/reels/" + id + ".webp";
+      img.alt = "";
+      img.width = 540;
+      img.height = 840;
+      const play = document.createElement("span");
+      play.className = "play";
+      link.appendChild(img);
+      link.appendChild(play);
+      group.appendChild(link);
+    });
+    reels.appendChild(group);
+  }
+}
