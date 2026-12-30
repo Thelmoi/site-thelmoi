@@ -330,48 +330,51 @@ svg {
 }
 
 .shorts {
-  display: grid;
-  grid-template-columns: minmax(0, 824fr) minmax(0, 400fr);
-  grid-template-rows: 1fr auto auto 1fr;
-  column-gap: 100px;
-  padding: 88px var(--side);
+  padding: 72px 0;
+  text-align: center;
   background-color: rgba(251, 249, 245, 0.84);
   background-image: var(--grain);
 }
 
-.shorts-images {
-  grid-column: 1;
-  grid-row: 1 / 5;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
+.photos-strip {
+  margin: 36px 0;
+  overflow: hidden;
+  width: 100%;
 }
 
-.shorts-images img {
-  width: 100%;
-  aspect-ratio: 3 / 4;
+.photos-track {
+  display: flex;
+  width: max-content;
+  animation: scroll-photos 60s linear infinite;
+}
+
+.photos-group {
+  display: flex;
+  gap: 16px;
+  padding-right: 16px;
+}
+
+.photos-group img {
+  width: 270px;
+  height: 360px;
+  max-width: none;
   object-fit: cover;
 }
 
-.shorts-text {
-  grid-column: 2;
-  grid-row: 2;
-  text-align: center;
-}
+@keyframes scroll-photos {
+  from {
+    transform: translateX(0);
+  }
 
-.shorts-text p {
-  max-width: 300px;
-  margin: 0 auto;
+  to {
+    transform: translateX(-50%);
+  }
 }
 
 .shorts-links {
-  grid-column: 2;
-  grid-row: 3;
   display: flex;
-  flex-wrap: wrap;
   justify-content: center;
   gap: 12px;
-  margin-top: 28px;
 }
 
 .studio {
@@ -727,8 +730,7 @@ svg {
     font-size: 14px;
   }
 
-  .video-list,
-  .shorts-images {
+  .video-list {
     display: flex;
     gap: 14px;
     margin-left: -20px;
@@ -741,8 +743,7 @@ svg {
     text-align: left;
   }
 
-  .video-list::-webkit-scrollbar,
-  .shorts-images::-webkit-scrollbar {
+  .video-list::-webkit-scrollbar {
     display: none;
   }
 
@@ -765,31 +766,21 @@ svg {
   }
 
   .shorts {
-    display: flex;
-    flex-direction: column;
-    gap: 28px;
-    padding: 44px var(--side);
+    padding: 44px 0;
   }
 
-  .shorts-text {
-    order: 1;
+  .photos-strip {
+    margin: 26px 0;
   }
 
-  .shorts-images {
-    order: 2;
+  .photos-group {
+    gap: 12px;
+    padding-right: 12px;
   }
 
-  .shorts-images img {
-    flex: 0 0 64%;
-    width: 64%;
-    min-width: 0;
-    scroll-snap-align: start;
-  }
-
-  .shorts-links {
-    order: 3;
-    margin-top: 0;
-    gap: 10px;
+  .photos-group img {
+    width: 210px;
+    height: 280px;
   }
 
   .pill {
@@ -1066,9 +1057,24 @@ svg {
   }
 }
 
+@media (min-width: 2200px) {
+  .photos-group img {
+    width: 360px;
+    height: 480px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+
+  .photos-track {
+    animation: none;
+  }
+
+  .photos-strip {
+    overflow-x: auto;
   }
 
   .site-frame img {

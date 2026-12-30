@@ -64,7 +64,8 @@ const otherVideos = document.getElementById("other-videos");
 function cleanTitle(title) {
   return title
     .replace(/\([^)]*\)/g, "")
-    .replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu, "")
+    .replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}\u{1F1E6}-\u{1F1FF}]/gu, "")
+    .replace(/\|.*$/, "")
     .replace(/\s+/g, " ")
     .trim();
 }
