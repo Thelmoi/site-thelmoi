@@ -1,5 +1,5 @@
 const FEED_URL =
-  "https://www.youtube.com/feeds/videos.xml?channel_id=UCBFYWtMSBfT-cM3YlN6a-YQ";
+  "https://www.youtube.com/feeds/videos.xml?playlist_id=UULFBFYWtMSBfT-cM3YlN6a-YQ";
 const CACHE_TTL = 3600;
 
 const FALLBACK_VIDEOS = [
@@ -17,6 +17,16 @@ const FALLBACK_VIDEOS = [
     id: "BkCpHlPqrtE",
     title: "J’AI 1 AN DE PLUS… ET JE LE FÊTE À L’AUTRE BOUT DU MONDE 🌏",
     date: "2026-11-16T00:11:17+00:00",
+  },
+  {
+    id: "w-cYYQ4xIcc",
+    title: "Une journée dans un village perdu en Thaïlande",
+    date: "",
+  },
+  {
+    id: "ZPJNTex-at8",
+    title: "Se lancer sur les réseaux, c'est plus dur que prévu",
+    date: "",
   },
 ];
 
@@ -37,8 +47,9 @@ function parseFeed(xml) {
   const entries = [];
   const re = /<entry>([\s\S]*?)<\/entry>/g;
   let match;
-  while ((match = re.exec(xml)) && entries.length < 3) {
+  while ((match = re.exec(xml)) && entries.length < 5) {
     const block = match[1];
+    if (block.includes("/shorts/")) continue;
     const idMatch = /<yt:videoId>([^<]+)<\/yt:videoId>/.exec(block);
     const titleMatch = /<title>([^<]+)<\/title>/.exec(block);
     const dateMatch = /<published>([^<]+)<\/published>/.exec(block);
@@ -73,19 +84,25 @@ export async function onRequestGet(context) {
   try {
     const cached = await cache.match(cacheKey);
     if (cached) return cached;
-  } catch {
-    /* ignore cache read errors */
-  }
+  } catch {}
 
   try {
-    const res = await fetch(FEED_URL, {
-      headers: {
-        Accept: "application/atom+xml, application/xml, text/xml, */*",
-        "User-Agent": UA,
-      },
-    });
+    let res = null;
+    for (let attempt = 0; attempt <= 3; attempt++) {
+      try {
+        res = await fetch(FEED_URL, {
+          headers: {
+            Accept: "application/atom+xml, application/xml, text/xml, */*",
+            "User-Agent": UA,
+          },
+        });
+      } catch {
+        res = null;
+      }
+      if (res && res.ok) break;
+    }
 
-    if (!res.ok) return jsonResponse(FALLBACK_VIDEOS);
+    if (!res || !res.ok) return jsonResponse(FALLBACK_VIDEOS);
 
     const xml = await res.text();
     const videos = parseFeed(xml);
@@ -94,9 +111,7 @@ export async function onRequestGet(context) {
 
     try {
       context.waitUntil(cache.put(cacheKey, response.clone()));
-    } catch {
-      /* ignore cache write errors */
-    }
+    } catch {}
 
     return response;
   } catch {
