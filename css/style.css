@@ -309,7 +309,7 @@ svg {
 .backdrop {
   position: relative;
   isolation: isolate;
-  clip-path: inset(1px 0);
+  clip-path: inset(0);
 }
 
 .backdrop-img {
@@ -323,6 +323,7 @@ svg {
   max-width: none;
   object-fit: cover;
   border-radius: 0;
+  will-change: transform;
 }
 
 .band {
@@ -333,6 +334,7 @@ svg {
   padding: 72px 0;
   text-align: center;
   background-color: rgba(251, 249, 245, 0.84);
+  box-shadow: 0 0 0 1px rgba(251, 249, 245, 0.84);
   background-image: var(--grain);
 }
 
@@ -449,6 +451,13 @@ svg {
   }
 }
 
+.challenges picture {
+  position: absolute;
+  inset: 1px 0;
+  z-index: -1;
+  clip-path: inset(0);
+}
+
 .challenges-inner {
   position: relative;
   display: grid;
@@ -457,11 +466,12 @@ svg {
   align-items: center;
   padding: 60px var(--side);
   background-color: rgba(251, 249, 245, 0.78);
+  box-shadow: 0 0 0 2px rgba(251, 249, 245, 0.78);
   background-image: var(--grain);
 }
 
 .challenges-inner .pink-block {
-  top: 0;
+  top: -2px;
   left: 0;
   width: 28%;
   height: 69%;
@@ -1105,7 +1115,7 @@ svg {
 .ticket-photo {
   width: 100%;
   height: 100%;
-  min-height: 330px;
+  min-height: 368px;
   object-fit: cover;
   border-radius: 0;
 }
@@ -1235,9 +1245,10 @@ svg {
   }
 
   .ticket-photo {
-    height: 236px;
+    height: auto;
     min-height: 0;
-    object-position: 50% 14%;
+    aspect-ratio: 1 / 1.12;
+    object-position: 50% 0;
   }
 
   .ticket-body {

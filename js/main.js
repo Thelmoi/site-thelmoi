@@ -48,12 +48,12 @@ const FALLBACK_VIDEOS = [
   },
   {
     id: "w-cYYQ4xIcc",
-    title: "Une journée dans un village perdu en Thaïlande",
+    title: "UNE JOURNÉE DANS UN VILLAGE PERDU EN THAILANDE 🇹🇭 (j’étais pas prête)",
     date: "",
   },
   {
     id: "ZPJNTex-at8",
-    title: "Se lancer sur les réseaux, c'est plus dur que prévu",
+    title: "SE LANCER SUR LES RÉSEAUX… C'EST PLUS DUR QUE PRÉVU ! | GIRL TALK 💗",
     date: "",
   },
 ];
@@ -152,6 +152,21 @@ function showVideos(videos) {
   });
 }
 
+function updateVideos(videos) {
+  const isSame = FALLBACK_VIDEOS.every(function (video, index) {
+    return videos[index] && videos[index].id === video.id;
+  });
+
+  if (!isSame) {
+    showVideos(videos);
+    return;
+  }
+
+  document.querySelectorAll("#main-video .video-title, #other-videos .video-title").forEach(function (title, index) {
+    title.textContent = cleanTitle(videos[index].title);
+  });
+}
+
 if (mainVideo && otherVideos) {
   showVideos(FALLBACK_VIDEOS);
 
@@ -161,9 +176,7 @@ if (mainVideo && otherVideos) {
     })
     .then(function (data) {
       if (data.videos && data.videos.length > 0) {
-        if (JSON.stringify(data.videos) !== JSON.stringify(FALLBACK_VIDEOS)) {
-          showVideos(data.videos);
-        }
+        updateVideos(data.videos);
       }
     })
     .catch(function () {});
@@ -208,6 +221,7 @@ if (reels) {
       img.alt = "";
       img.width = 540;
       img.height = 840;
+      img.fetchPriority = "low";
       const play = document.createElement("span");
       play.className = "play";
       link.appendChild(img);
