@@ -4,3 +4,4 @@ node_modules/
 dist/
 browsers/
 lh-*.json
+.dev.vars
